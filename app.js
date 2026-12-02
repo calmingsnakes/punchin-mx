@@ -224,9 +224,11 @@ async function confirmPunch() {
   pending = { ...pending, ...g, dist, inside: dist <= o.radius };
   $('#confirm-title').textContent = dir === 'ENTRADA' ? 'Confirm clock-in' : 'Confirm clock-out';
   $('#confirm-photo').innerHTML = pending.photo ? `<img src="${pending.photo}">` : '<span style="font-size:34px">👤</span>';
-  const fence = pending.inside
-    ? `<span class="badge-of">🏢 At office</span>`
-    : `<span class="badge-fu">⚠️ Outside geofence</span> · ${(pending.dist / 1000).toFixed(1)} km away`;
+  const fence = pending.demo
+    ? '<span class="badge-fu">⚠️ Location not verified (simulated)</span>'
+    : pending.inside
+      ? `<span class="badge-of">🏢 At office</span>`
+      : `<span class="badge-fu">⚠️ Outside geofence</span> · ${(pending.dist / 1000).toFixed(1)} km away`;
   $('#confirm-data').innerHTML = `
     <div class="big">${timeStr(new Date().toISOString())}</div>
     <div>${dateStr(new Date().toISOString())} · Mexico City time</div>
@@ -242,9 +244,9 @@ $('#btn-confirm').onclick = () => {
     note: $('#note-input').value.trim(), tz: TZ };
   const P = punches(); P.push(p); store.set(K.PUNCH, P);
   $('#success-title').textContent = p.dir === 'ENTRADA' ? 'Clock-in saved ✓' : 'Clock-out saved ✓';
-  $('#success-sub').innerHTML = `${timeStr(p.ts)} · ${p.inside ? 'at office' : 'outside geofence'}` +
+  $('#success-sub').innerHTML = `${timeStr(p.ts)} · ${p.demo ? 'location not verified' : p.inside ? 'at office' : 'outside geofence'}` +
     (p.demo ? '<br><b>Simulated location — not evidence of attendance.</b>' : '') +
-    (!p.inside ? '<br><b>Marked for supervisor review.</b>' : '') +
+    (p.demo || !p.inside || !p.photo ? '<br><b>Marked for supervisor review.</b>' : '') +
     '<br>Stored only in this browser (demo).';
   pending = null;
   openSheet('#sheet-success');
