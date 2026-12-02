@@ -1,0 +1,24 @@
+/* Demo supervisor dashboard; separate from pre-existing styles.css edits. */
+.dashboard{margin:4px 0 20px}
+.dashboard-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:5px 3px 0}
+.dashboard-eyebrow{color:var(--blue);font-weight:800;letter-spacing:.9px;font-size:10px;margin-bottom:4px}
+.dashboard-head h2{font-size:25px;letter-spacing:-.5px;line-height:1.15}
+.dashboard-sample{flex:none;background:rgba(255,149,0,.15);color:#a65100;font-size:9px;font-weight:800;letter-spacing:.5px;border-radius:999px;padding:6px 8px}
+.dashboard-intro{font-size:12px;line-height:1.5;color:var(--ink2);padding:10px 3px 16px}
+.dashboard-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.dashboard-kpi{min-width:0;padding:15px 13px;background:var(--card);border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,.05);display:flex;flex-direction:column;gap:6px;min-height:122px}
+.dashboard-kpi span{font-size:11px;color:var(--ink2);font-weight:700;letter-spacing:.15px}
+.dashboard-kpi strong{font-size:29px;letter-spacing:-1px;font-variant-numeric:tabular-nums;line-height:1.1;color:var(--ink)}
+.dashboard-kpi small{font-size:10px;line-height:1.35;color:var(--ink2);margin-top:auto}
+.dashboard-kpi:nth-child(3) strong,.dashboard-kpi:nth-child(6) strong{color:var(--orange)}
+.dashboard-trend{margin:10px 0 18px;padding:17px 14px 14px}
+.dashboard-trend-head{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:12px}
+.dashboard-trend-head span{font-size:11px;color:var(--ink2)}
+.dashboard-bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end;height:133px;padding:14px 0 0}
+.trend-bar{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;min-width:0}
+.trend-bar .trend-number{font-size:10px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.trend-bar .trend-fill{width:100%;max-width:28px;min-height:3px;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,#55a7f7,var(--blue));flex:none}
+.trend-bar.today .trend-fill{background:linear-gradient(180deg,#ffb46c,var(--orange))}
+.trend-bar .trend-day{font-size:9px;color:var(--ink2);font-weight:700;text-align:center;white-space:nowrap}
+@media(min-width:600px){.dashboard-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.dashboard-kpi{min-height:132px}.dashboard-bars{gap:14px;height:150px}}
+@media(prefers-color-scheme:dark){.dashboard-sample{color:#ffbc7a}}

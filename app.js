@@ -30,10 +30,15 @@ const fdate = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', 
 const ftime = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false });
 const fshort = new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short', day: 'numeric', month: 'short' });
 const dayKey = (d = new Date()) => fdate.format(d);
+const mondayOf = (date = dayKey()) => {
+  const d = new Date(date + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7);
+  return d.toISOString().slice(0, 10);
+};
 const timeStr = (iso) => ftime.format(new Date(iso));
 const dateStr = (iso) => fshort.format(new Date(iso));
 
-/* ---------- illustrative daytime hours and overtime estimates ---------- */
+/* ---------- illustrative daily estimates, never payroll ---------- */
 function workMs(dayPunches) {
   let total = 0, open = null;
   for (const p of dayPunches.sort((a, b) => a.ts.localeCompare(b.ts))) {
@@ -44,12 +49,7 @@ function workMs(dayPunches) {
   return total;
 }
 const hm = (ms) => `${Math.floor(ms / 3600000)}h ${String(Math.floor(ms % 3600000 / 60000)).padStart(2, '0')}m`;
-function xtSplit(ms) {
-  const over = Math.max(0, ms - 8 * 3600000);
-  const doble = Math.min(over, 2 * 3600000);
-  const triple = Math.max(0, over - doble);
-  return { doble, triple };
-}
+
 
 /* ---------- seed ---------- */
 (function seed() {
@@ -111,7 +111,7 @@ $$('.tab').forEach(t => t.onclick = () => {
   screen = t.dataset.screen;
   $$('.screen').forEach(s => s.classList.remove('active'));
   $(`#screen-${screen}`).classList.add('active');
-  $('#screen-title').textContent = { chequear: 'Punchin', midia: 'My day', admin: 'Supervisor' }[screen];
+  $('#screen-title').textContent = { chequear: 'Punchin', midia: 'My day', admin: 'Dashboard' }[screen];
   if (screen === 'midia') renderMidia();
   if (screen === 'admin') renderAdmin();
   if (screen === 'chequear') renderIdentity();
@@ -259,12 +259,11 @@ function renderMidia() {
   const todays = mine.filter(p => p.ts && dayKey(new Date(p.ts)) === today);
   const ms = workMs(todays.map(t => ({ ...t })));
   $('#day-worked').textContent = hm(ms);
-  const { doble, triple } = xtSplit(ms);
-  $('#day-xt').textContent = doble + triple > 0
-    ? `${hm(doble)} ${triple ? `+ ${hm(triple)}` : ''}` : '—';
-  const wk = mine.filter(p => Date.parse(p.ts) > Date.now() - 6 * 864e5);
-  const byDay = {}; wk.forEach(p => (byDay[dayKey(new Date(p.ts))] ??= []).push(p));
-  $('#week-worked').textContent = hm(Object.values(byDay).reduce((a, d) => a + workMs(d), 0));
+  const aboveEight = Math.max(0, ms - 8 * 3600000);
+  $('#day-xt').textContent = aboveEight ? hm(aboveEight) : '—';
+  const w = PunchinRules.summarizeWeek(punches(), m.id, mondayOf());
+  $('#week-worked').textContent = `${w.hours.toFixed(1)} / ${w.ordinaryLimit}h`;
+  $('#my-week-alert').textContent = `Demo estimate · ${w.dailyAlerts.length} daily alerts · ${w.openEvents} unpaired events · ${w.weeklyAlert ? 'weekly ordinary limit exceeded' : 'weekly ordinary limit not exceeded'}. Shift and breaks must be configured with the employer.`;
   const list = $('#my-day-list'); list.innerHTML = '';
   if (!todays.length) { list.innerHTML = '<div class="list-row" style="color:var(--ink2)">No events today.</div>'; return; }
   todays.forEach(p => list.append(punchRow(p, false)));
@@ -282,26 +281,42 @@ function punchRow(p, withName) {
 }
 
 /* ---------- Admin ---------- */
+function renderDashboard(P, E, today) {
+  const d = PunchinRules.dashboardMetrics(P, E, today);
+  $('#dash-asof').textContent = `Sample snapshot: ${today}`;
+  $('#dash-people').textContent = d.peopleToday;
+  $('#dash-events').textContent = d.eventsToday;
+  $('#dash-exceptions').textContent = d.exceptionsToday;
+  $('#dash-onsite').textContent = d.onsitePct == null ? '—' : `${d.onsitePct}%`;
+  $('#dash-onsite-note').textContent = `${d.actualLocationCount} punches with device location; simulated excluded`;
+  $('#dash-hours').textContent = `${d.weekHours.toFixed(1)}h`;
+  $('#dash-review').textContent = d.reviewCount;
+  $('#dash-trend-total').textContent = `${d.last7.reduce((sum,x)=>sum+x.count,0)} events`;
+  const bars = $('#dash-trend'); bars.replaceChildren();
+  const max = Math.max(1,...d.last7.map(x=>x.count));
+  for (const [i, item] of d.last7.entries()) {
+    const bar = document.createElement('div'); bar.className = `trend-bar${i===6?' today':''}`;
+    const count = document.createElement('span'); count.className='trend-number'; count.textContent=item.count;
+    const fill = document.createElement('span'); fill.className='trend-fill';
+    fill.style.height = `${Math.max(3,Math.round(item.count/max*72))}px`;
+    const label = document.createElement('span'); label.className='trend-day';
+    label.textContent = new Intl.DateTimeFormat('en-US',{weekday:'short',timeZone:'UTC'}).format(new Date(item.date+'T12:00:00Z'));
+    bar.title = `${item.date}: ${item.count} recorded events (sample)`;
+    bar.append(count,fill,label); bars.append(bar);
+  }
+}
 function renderAdmin() {
   if (sessionStorage.getItem('pmx_admin') !== '1') { $('#admin-gate').classList.remove('hidden'); $('#admin-body').classList.add('hidden'); return; }
   $('#admin-gate').classList.add('hidden'); $('#admin-body').classList.remove('hidden');
-  const today = dayKey();
   const P = punches().sort((a, b) => b.ts.localeCompare(a.ts));
-  const tP = P.filter(p => dayKey(new Date(p.ts)) === today);
-  const ins = tP.filter(p => p.inside).length;
-  $('#k-attend').textContent = new Set(tP.map(p => p.empId)).size;
-  $('#k-inside').textContent = tP.length ? Math.round(ins / tP.length * 100) + '%' : '—';
-  const byEmpDay = {};
-  P.forEach(p => (byEmpDay[p.empId + dayKey(new Date(p.ts))] ??= []).push(p));
-  const xtToday = Object.entries(byEmpDay).filter(([k2]) => k2.endsWith(today))
-    .reduce((a, [, d]) => a + Math.max(0, workMs(d) - 8 * 3600000), 0);
-  $('#k-xt').textContent = xtToday ? `${Math.round(xtToday / 60000)}m` : '0m';
+  const sampleDay = P.length ? dayKey(new Date(P[0].ts)) : dayKey();
+  renderDashboard(P, emps(), sampleDay);
 
   // filters
   const days = [...new Set(P.map(p => dayKey(new Date(p.ts))))].sort().reverse();
   const fD = $('#f-day'), fE = $('#f-emp');
   const keepD = fD.value, keepE = fE.value;
-  fD.innerHTML = `<option value="">All days</option>` + days.map(d => `<option ${d === today ? 'selected' : ''}>${d}</option>`).join('');
+  fD.innerHTML = `<option value="">All days</option>` + days.map(d => `<option ${d === sampleDay ? 'selected' : ''}>${d}</option>`).join('');
   fE.innerHTML = `<option value="">All employees</option>` + emps().map(e => `<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('');
   if (keepD) fD.value = keepD; if (keepE) fE.value = keepE;
   const show = P.filter(p => (!fD.value || dayKey(new Date(p.ts)) === fD.value) && (!fE.value || p.empId === fE.value)).slice(0, 120);
@@ -309,23 +324,19 @@ function renderAdmin() {
   if (!show.length) list.innerHTML = '<div class="list-row" style="color:var(--ink2)">No events.</div>';
   show.forEach(p => list.append(punchRow(p, true)));
 
-  // Recent recorded days; illustrative totals, not a payroll calculation.
-  const days7 = [...new Set(P.map(p => dayKey(new Date(p.ts))))].sort().reverse().slice(0, 7);
-  let html = `<table><tr><th>Employee</th>${days7.map(d => `<th>${d.slice(5)}</th>`).join('')}<th>Total</th></tr>`;
+  // Current local Monday–Sunday only; no payroll or evidentiary claims.
+  const monday = mondayOf(sampleDay);
+  let html = `<table><tr><th>Employee</th><th>Week ${monday}</th><th>Ordinary limit</th><th>Review</th></tr>`;
+  let alerts = 0;
   for (const e of emps()) {
-    let wk = 0; const cells = days7.map(d => {
-      const dp = P.filter(p => p.empId === e.id && dayKey(new Date(p.ts)) === d);
-      if (!dp.length) return '<td>—</td>';
-      const ms = workMs(dp); wk += ms;
-      const { doble, triple } = xtSplit(ms);
-      const hrs = (ms / 3600000).toFixed(1);
-      const cls = triple > 0 ? 'xt3' : doble > 0 ? 'xt2' : '';
-      return `<td class="${cls}">${hrs}</td>`;
-    }).join('');
-    const wkCls = wk > 48 * 3600000 ? 'xt3' : '';
-    html += `<tr><td>${esc(e.name)}</td>${cells}<td class="${wkCls}">${(wk / 3600000).toFixed(1)}h</td></tr>`;
+    const w = PunchinRules.summarizeWeek(P, e.id, monday);
+    const issues = [...(w.weeklyAlert ? ['weekly limit'] : []), ...(w.extraordinaryAlert ? ['extra estimate'] : []),
+      ...(w.dailyAlerts.length ? [`${w.dailyAlerts.length} daily`] : []), ...(w.openEvents ? [`${w.openEvents} unpaired`] : [])];
+    if (issues.length) alerts++;
+    html += `<tr><td>${esc(e.name)}</td><td>${w.hours.toFixed(1)}h</td><td>${w.ordinaryLimit}h</td><td>${esc(issues.join(', ') || '—')}</td></tr>`;
   }
-  $('#week-report').innerHTML = html + '</table><p style="font-size:11px;color:var(--ink2);margin-top:8px">Illustrative hours only. Orange = over 8h/day; red = over 10h/day or 48h across displayed days. Not a payroll or legal determination.</p>';
+  $('#week-report').innerHTML = html + '</table><p style="font-size:11px;color:var(--ink2);margin-top:8px">Illustrative only. Shift, breaks and corrections require employer approval; not a payroll or legal determination.</p>';
+  $('#compliance-alerts').textContent = `${alerts} employees need review in sample week. Ordinary weekly ceiling ${PunchinRules.weeklyOrdinaryLimit(Number(monday.slice(0,4)))}h; extraordinary weekly ceiling ${PunchinRules.weeklyExtraLimit(Number(monday.slice(0,4)))}h. Browser-local demo: not an official record.`;
 }
 $('#btn-pin').onclick = () => {
   if ($('#pin-input').value === ADMIN_PIN) { sessionStorage.setItem('pmx_admin', '1'); renderAdmin(); }
@@ -349,15 +360,15 @@ $('#btn-save-config').onclick = () => {
 
 /* CSV */
 $('#btn-csv').onclick = () => {
-  const cols = ['date_Mexico_City', 'time_Mexico_City', 'event', 'employee', 'lat', 'lng', 'accuracy_m', 'distance_m', 'inside_geofence', 'simulated_gps', 'note'];
-  const rows = punches().sort((a, b) => a.ts.localeCompare(b.ts)).map(p => {
-    const e = emps().find(x => x.id === p.empId);
-    return [fdate.format(new Date(p.ts)), timeStr(p.ts), p.dir === 'ENTRADA' ? 'CLOCK_IN' : 'CLOCK_OUT', e?.name ?? p.empId, p.lat, p.lng, p.acc, p.dist, p.inside ? 'YES' : 'NO', p.demo ? 'YES' : 'NO', p.note || ''];
-  });
-  const csv = [cols, ...rows].map(r => r.map(v => `"${String(v ?? '').replaceAll('"', '""')}"`).join(',')).join('\n');
+  const records = PunchinRules.authorityRows(punches(), emps());
+  const cols = ['event_id', 'employee_id', 'employee_name', 'event_type', 'timestamp_utc', 'timezone', 'local_date', 'evidence_status', 'location_status', 'correction_ref', 'note'];
+  const csv = [cols, ...records.map(r => cols.map(k => r[k]))].map(r => r.map(v => {
+    const s = String(v ?? '');
+    return `"${(/^[\s]*[=+\-@]/.test(s) ? "'" + s : s).replaceAll('"', '""')}"`;
+  }).join(',')).join('\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
-  a.download = `punchin_${dayKey()}.csv`; a.click(); toast('CSV exported ✓');
+  a.download = `punchin_DEMO_NO_OFICIAL_${dayKey()}.csv`; a.click(); toast('Demo CSV exported — not an official record');
 };
 
 $('#btn-reset').onclick = () => {

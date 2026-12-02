@@ -9,6 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Punchin · by Wulden</title>
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="dashboard.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='46' fill='%23007aff'/><circle cx='50' cy='50' r='46' fill='none' stroke='%23fff' stroke-width='6'/><path d='M50 26v26l17 10' stroke='%23fff' stroke-width='9' stroke-linecap='round' fill='none'/></svg>">
 </head>
 <body>
@@ -60,11 +61,12 @@
   <section class="screen" id="screen-midia">
     <div class="stat-row">
       <div class="stat-card"><div class="stat-v" id="day-worked">0h 00m</div><div class="stat-l">Worked today</div></div>
-      <div class="stat-card"><div class="stat-v" id="day-xt">—</div><div class="stat-l">Overtime estimate</div></div>
-      <div class="stat-card"><div class="stat-v" id="week-worked">0h</div><div class="stat-l">Recent days</div></div>
+      <div class="stat-card"><div class="stat-v" id="day-xt">—</div><div class="stat-l">Above 8h (demo)</div></div>
+      <div class="stat-card"><div class="stat-v" id="week-worked">0h</div><div class="stat-l">Mon–Sun this week</div></div>
     </div>
     <h2 class="section-label">TODAY'S EVENTS</h2>
     <div class="card list" id="my-day-list"></div>
+    <div class="card hint-card" id="my-week-alert" role="status"></div>
   </section>
 
   <!-- ============ ADMIN ============ -->
@@ -79,12 +81,19 @@
     </div>
 
     <div id="admin-body" class="hidden">
-      <div class="stat-row">
-        <div class="stat-card"><div class="stat-v" id="k-attend">0</div><div class="stat-l">People today</div></div>
-        <div class="stat-card"><div class="stat-v" id="k-inside">—</div><div class="stat-l">At office</div></div>
-        <div class="stat-card"><div class="stat-v" id="k-xt">0m</div><div class="stat-l">Overtime est.</div></div>
-      </div>
-
+      <section class="dashboard" id="dashboard" aria-labelledby="dash-title">
+        <div class="dashboard-head"><div><p class="dashboard-eyebrow">SUPERVISOR OVERVIEW</p><h2 id="dash-title">Dashboard · demo</h2></div><span class="dashboard-sample">SAMPLE DATA</span></div>
+        <p class="dashboard-intro"><strong id="dash-asof">Sample snapshot: —</strong><br>A snapshot of attendance and records needing review. Browser-only sample data; presence does not measure productivity.</p>
+        <div class="dashboard-grid">
+          <div class="dashboard-kpi"><span>People on sample day</span><strong id="dash-people">—</strong><small>Distinct employees with an event</small></div>
+          <div class="dashboard-kpi"><span>Events on sample day</span><strong id="dash-events">—</strong><small>Clock-in and clock-out records</small></div>
+          <div class="dashboard-kpi"><span>Exceptions to review</span><strong id="dash-exceptions">—</strong><small>Photo, location or geofence review</small></div>
+          <div class="dashboard-kpi"><span>On-site punches</span><strong id="dash-onsite">—</strong><small id="dash-onsite-note">Device locations only</small></div>
+          <div class="dashboard-kpi"><span>Hours in sample week</span><strong id="dash-hours">—</strong><small>Completed pairs, Mon–Sun</small></div>
+          <div class="dashboard-kpi"><span>People to review</span><strong id="dash-review">—</strong><small>Exceptions, missing pairs or limits</small></div>
+        </div>
+        <div class="dashboard-trend card"><div class="dashboard-trend-head"><strong>Recorded events · last 7 days</strong><span id="dash-trend-total">—</span></div><div id="dash-trend" class="dashboard-bars" aria-label="Seven-day event counts"></div></div>
+      </section>
       <div class="filters card">
         <select id="f-day"></select>
         <select id="f-emp"></select>
@@ -95,10 +104,11 @@
 
       <h2 class="section-label">RECENT HOURS · ESTIMATE ONLY</h2>
       <div class="card" id="week-report"></div>
+      <div class="card hint-card" id="compliance-alerts" role="status"></div>
 
       <div class="admin-actions">
         <button class="btn btn-blue" id="btn-config">Office settings</button>
-        <button class="btn btn-gray" id="btn-csv">Export CSV</button>
+        <button class="btn btn-gray" id="btn-csv">Inspection CSV (demo)</button>
         <button class="btn btn-red" id="btn-reset">Reset demo</button>
       </div>
       <div class="card" id="config-card" style="display:none">
@@ -115,7 +125,7 @@
   <nav class="tabbar">
     <button class="tab on" data-screen="chequear"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.7" fill="none"/><path d="M12 8v4.5l3 1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg><span>Clock</span></button>
     <button class="tab" data-screen="midia"><svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="15" rx="2.5" stroke="currentColor" stroke-width="1.7" fill="none"/><path d="M4 10.5h16M8.5 3v4M15.5 3v4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span>My day</span></button>
-    <button class="tab" data-screen="admin"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round"/></svg><span>Admin</span></button>
+    <button class="tab" data-screen="admin"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round"/></svg><span>Dashboard</span></button>
   </nav>
 </div>
 
@@ -131,7 +141,7 @@
 
 <div class="sheet" id="sheet-camera">
   <div class="grabber"></div>
-  <h2>Take a verification selfie</h2>
+  <h2>Take a verification selfie (visual only)</h2>
   <div class="cam-wrap"><video id="cam-video" autoplay playsinline muted></video><div class="cam-fallback" id="cam-fallback" hidden>Camera unavailable on this device (demo).</div></div>
   <button class="btn btn-blue" id="btn-capture">📷 Capture selfie</button>
   <button class="btn btn-gray" id="btn-skip-photo">Continue without photo (demo)</button>
@@ -163,7 +173,7 @@
   <div class="grabber"></div>
   <h2>Demo data notice</h2>
   <div class="consent-body">
-    <p><strong>Punchin by Wulden is a prototype.</strong> Sample events are fictional. Events you create—including a selfie, location, and time—remain in this browser's local storage. Anyone using this browser can inspect or reset them; the demo PIN is not security.</p>
+    <p><strong>Punchin by Wulden is a prototype.</strong> Sample events are fictional. Events you create—including a selfie, location, and time—remain in this browser's local storage. Anyone using this browser can inspect or reset them; the demo PIN is not security. Selfies are visual evidence only: no face recognition, face template, or biometric identity matching.</p>
     <p>Do not enter real employee information. This is not a production privacy notice, payroll record, or legally validated attendance system. A live deployment requires the employer's approved privacy notice and data-retention policy.</p>
   </div>
   <button class="btn btn-blue" id="btn-consent">I understand · continue demo</button>
@@ -171,6 +181,7 @@
 
 <div class="toast" id="toast"></div>
 
+<script src="compliance.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
